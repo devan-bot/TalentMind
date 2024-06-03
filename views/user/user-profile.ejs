@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html><head><title><%= user.username %></title></head><body>
+<h1><%= user.resume.basics.name %></h1><p><%= user.resume.basics.email %></p><p><%= user.resume.basics.summary %></p>
+<h2>Work History</h2>
+<% if (user.resume.work && user.resume.work.length) { %><% user.resume.work.forEach(function(w) { %><div><h3><%= w.position %> at <%= w.company %></h3><p><%= w.startDate %> - <%= w.endDate %></p></div><% }) %><% } %>
+<h2>Education</h2>
+<% if (user.resume.education && user.resume.education.length) { %><% user.resume.education.forEach(function(e) { %><div><h3><%= e.institution %></h3><p><%= e.studyType %> in <%= e.area %></p></div><% }) %><% } %>
+<h2>Awards</h2>
+<% if (user.resume.awards && user.resume.awards.length) { %><% user.resume.awards.forEach(function(a) { %><div><h3><%= a.title %></h3><p><%= a.awarder %> - <%= a.date %></p></div><% }) %><% } %>
+<h2>Skills</h2>
+<% if (user.resume.skills && user.resume.skills.length) { %><% user.resume.skills.forEach(function(s) { %><span><%= s.name %> (<%= s.level %>)</span><% }) %><% } %>
+</body></html>

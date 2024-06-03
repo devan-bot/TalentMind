@@ -1,0 +1,7 @@
+node_modules
+.env
+.env.local
+public/cache
+public/uploads
+startup/data.json
+.DS_Store

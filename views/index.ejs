@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <%- include('components/head') -%>
+    <link type="text/css" rel="stylesheet" media="screen" href="/stylesheets/vendor/jquery-sakura.min.css" />
+    <link rel="stylesheet" type="text/css" href="/stylesheets/moment.css" />
+    <link rel="stylesheet" type="text/css" href="/stylesheets/ns.css" />
+    <link rel="stylesheet" type="text/css" href="/stylesheets/ns-overrides.css" />
+    <link rel="stylesheet" type="text/css" href="/stylesheets/progressive-image.css" />
+    <script src="/scripts/vendor/modernizr.custom.js"></script>
+    <script src="/scripts/vendor/progressive-image.js"></script>
+  </head>
+  <script>
+      var user = <%- JSON.stringify(user) -%>;
+      var username = user.username;
+  </script>
+  <body>
+    <%- include('components/navbar') -%>
+    <div id="mainPage" style="height: 100%;">
+      <%- include('components/sidebar') -%> <%- include('components/main') -%>
+    </div>
+    <%- include('components/tabs') -%>
+    <%- include('components/footer') -%>
+    <div id="notify_message" class="notify_message-success"></div>
+  </body>
+  <script src="scripts/vendor/classie.js"></script>
+  <script src="scripts/vendor/notificationFx.js"></script>
+  <script type="text/javascript">
+    $(function () {
+      $.ajax({
+        method: "GET",
+        url: "/api/v1/notifications?cache=" + Math.random()
+      }).done(function (data) {
+        if (data != 0) {
+          if (data == localStorage.notified) {
+            return
+          } else {
+            localStorage.notified = data
+          }
+          show_new_notification({ msg: `You have ${data} new notification(s).` }, "notice", data)
+        }
+      })
+    })
+  </script>
+  <script src="/scripts/posts.js?cache=<%= Math.random() %>"></script>
+  <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+  <script>
+    async function loadRecommendations() {
+      const container = document.getElementById('recJobsList')
+      if (!container) return
+      try {
+        const { data } = await axios.get('/api/v1/recommendations')
+        if (data.jobs.length === 0) {
+          document.getElementById('recommendedJobs').style.display = 'none'
+          return
+        }
+        container.innerHTML = data.jobs.map(j => `
+          <div style="min-width:220px;background:white;border-radius:10px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+            <div style="font-weight:600;font-size:14px;">${j.role}</div>
+            <div style="font-size:12px;color:#6b7280;">${j.company?.name || 'Company'}</div>
+            <div style="margin:6px 0;font-size:12px;">
+              ${(j.matchingSkills || []).map(s => `<span style="background:#eef2ff;color:#6366f1;padding:2px 8px;border-radius:4px;margin:2px;display:inline-block;font-size:11px;">${s}</span>`).join('')}
+            </div>
+            <div style="font-size:12px;color:#10b981;">${Math.round(j.matchScore * 100)}% match</div>
+            <a href="/post/job/apply/${j._id}" style="font-size:12px;display:block;margin-top:8px;color:#6366f1;">Apply &rarr;</a>
+          </div>
+        `).join('')
+      } catch(e) { document.getElementById('recommendedJobs').style.display = 'none' }
+    }
+    loadRecommendations()
+  </script>
+</html>
