@@ -25,4 +25,11 @@ router.post('/v1/like', async (req, res, next) => {
   if (like) { await Like.deleteOne({ _id: like._id }); post.likes = _.reject(post.likes, eachLike => eachLike.equals(like._id)); await post.save(); return res.status(202).send({ event: true, msg: 'Unliked', amount: post.likes.length }) }
   else { like = new Like({ by: req.session.user._id, onModel: req.session.user.usertype === 'user' ? 'User' : 'Company', onPost: req.body._id }); await like.save(); post.likes.push(like._id); await post.save(); return res.status(202).send({ event: true, msg: 'Liked', amount: post.likes.length }) }
 })
+router.post('/v1/comment', async (req, res, next) => {
+  if (!req.session.user) { return res.status(400).send('Unauthorized') }
+  const comment = new Comment({ by: req.session.user._id, text: req.body.text, onPost: req.body._id, onModel: req.session.user.usertype === 'user' ? 'User' : 'Company' })
+  const post = await Post.findById(req.body._id)
+  post.comments.push(comment._id); await comment.save(); await post.save()
+  return res.json({ by: { username: req.session.user.username, usertype: req.session.user.usertype }, amount: post.comments.length })
+})
 module.exports = router
