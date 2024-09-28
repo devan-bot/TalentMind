@@ -1,7 +1,7 @@
 const { bgBlueBright } = require('chalk'); const path = require('path'); const marked = require('marked'); const mv = require('mv'); const mime = require('mime-types')
 const router = require('express').Router(); const _ = require('underscore')
 const formParser = require('../../utils/parsers/form-parser')
-const { Company, Post, User } = require('../../models')
+const { Application, Company, Job, Post, User } = require('../../models')
 const validFileTypes = ['png', 'jpeg', 'gif', 'jpg', 'mov', 'mp4']
 router.get('/upload', (req, res) => { res.render('post/upload', { title: req.app.config.name, user: req.session.user }) })
 router.post('/upload', formParser, async (req, res) => {
@@ -13,7 +13,7 @@ router.post('/upload', formParser, async (req, res) => {
     finalLocation = '/feeds/' + req.session.user._id + '_' + randomId + '.' + type; mimetype = mime.lookup(req.files.filetoupload.name).split('/')[1]
     mv(req.files.filetoupload.path, newpath, (e) => { if (e) console.log(e) })
   }
-  const newPost = new Post({ author: req.session.user._id, staticUrl: finalLocation, caption: req.body.caption || '', type: mimetype, createdAt: new Date(), onModel: req.session.user.usertype === 'user' ? 'User' : 'Company' })
+  const newPost = new Post({ author: req.session.user._id, staticUrl: finalLocation, caption: req.body.caption ? marked(req.body.caption) : "", type: mimetype, createdAt: new Date(), onModel: req.session.user.usertype === 'user' ? 'User' : 'Company' })
   try { await newPost.save() } catch (e) { return res.status(500).render('error', { error: new Error('Failed to save post.') }) }
   var user = req.session.user.usertype === 'user' ? await User.findById(req.session.user._id).exec() : await Company.findById(req.session.user._id).exec()
   user.posts.push(newPost._id); await user.save(); res.redirect('/')
@@ -24,5 +24,19 @@ router.get('/delete/:id', async (req, res, next) => {
   if (req.session.user.usertype === 'user') { user = await User.findById(req.session.user._id).exec() } else { user = await Company.findById(req.session.user._id).exec() }
   user.posts = _.without(user.posts, (post) => post._id.equals(req.params.id)); await user.save()
   res.redirect('/')
+})
+router.get('/job', (req, res, next) => {
+  if (req.session.user.usertype !== 'company') { return res.status(403).render('error', { error: new Error('Forbidden') }) }
+  res.render('post/job', { title: req.app.config.name, user: req.session.user })
+})
+router.post('/job', async (req, res, next) => {
+  const skills = _.map(req.body.skills.split(','), (skill) => skill.trim().toLowerCase())
+  const job = new Job({ company: req.session.user._id, role: req.body.role, experience: req.body.experience, skills, description: req.body.description, pay: req.body.pay })
+  const user = await Company.findById(req.session.user._id).exec()
+  user.jobListings.push(job._id)
+  try { await job.save() } catch (error) { return res.status(500).render('error', { error: new Error('Failed to upload job. Please try again!') }) }
+  await user.save()
+  console.log(bgBlueBright('Job uploaded successfully'))
+  return res.redirect('/?' + Date.now().toString().substring(0, 5))
 })
 module.exports = router
