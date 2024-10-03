@@ -39,4 +39,12 @@ router.post('/job', async (req, res, next) => {
   console.log(bgBlueBright('Job uploaded successfully'))
   return res.redirect('/?' + Date.now().toString().substring(0, 5))
 })
+router.get('/job/list', async (req, res, next) => {
+  if (req.session.user.type === 'company') { res.status(403).render('error', { error: new Error('Forbidden') }) }
+  let jobs = await Job.find({ hiring: true }).populate('company').populate('applications').lean().exec()
+  jobs = _.reject(jobs, (job) => { const found = _.find(job.applications, (application) => application.by.equals(req.session.user._id)); return found })
+  jobs = _.sortBy(jobs, (job) => { return _.intersection(job.skills, req.session.user.resume.skills).length })
+  jobs = _.each(jobs, (job) => { job.description = marked(job.description) })
+  res.render('jobs/index', { title: req.app.config.title, user: req.session.user, jobs: jobs.reverse() })
+})
 module.exports = router
