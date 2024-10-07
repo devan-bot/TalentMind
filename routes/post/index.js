@@ -47,4 +47,10 @@ router.get('/job/list', async (req, res, next) => {
   jobs = _.each(jobs, (job) => { job.description = marked(job.description) })
   res.render('jobs/index', { title: req.app.config.title, user: req.session.user, jobs: jobs.reverse() })
 })
+router.get('/job/apply/:id', async (req, res, next) => {
+  if (req.session.user.usertype === 'company') { return res.status(403).render('error', { error: new Error('Forbidden') }) }
+  const hasApplied = await Application.findOne({ for: req.params.id, by: req.session.user._id }).exec()
+  if (hasApplied) { res.status(403).render('error', { error: new Error('You have already completed this round. It may take sometime till the company gets back to you. Please stay tuned.') }) }
+  res.render('chat/bot', { title: req.app.config.title, user: req.session.user, jobId: req.params.id })
+})
 module.exports = router
