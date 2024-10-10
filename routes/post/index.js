@@ -3,6 +3,7 @@ const router = require('express').Router(); const _ = require('underscore')
 const formParser = require('../../utils/parsers/form-parser')
 const { Application, Company, Job, Post, User } = require('../../models')
 const validFileTypes = ['png', 'jpeg', 'gif', 'jpg', 'mov', 'mp4']
+const getRandomColor = () => { var letters = '0123456789ABCDEF'.split(''); var color = '#'; for (var i = 0; i < 6; i++) color += letters[Math.floor(Math.random() * 16)]; return color }
 router.get('/upload', (req, res) => { res.render('post/upload', { title: req.app.config.name, user: req.session.user }) })
 router.post('/upload', formParser, async (req, res) => {
   let finalLocation, mimetype; const randomId = Date.now()
@@ -52,5 +53,12 @@ router.get('/job/apply/:id', async (req, res, next) => {
   const hasApplied = await Application.findOne({ for: req.params.id, by: req.session.user._id }).exec()
   if (hasApplied) { res.status(403).render('error', { error: new Error('You have already completed this round. It may take sometime till the company gets back to you. Please stay tuned.') }) }
   res.render('chat/bot', { title: req.app.config.title, user: req.session.user, jobId: req.params.id })
+})
+router.get('/job/details/:id', async (req, res, next) => {
+  const job = await Job.findById(req.params.id).populate({ path: 'applications', populate: { path: 'by', options: { lean: true } } }).lean().exec()
+  if (!job) { return res.status(404).send('error', { error: new Error('No such job found') }) }
+  if (req.session.user.usertype !== 'company' || !job.company.equals(req.session.user.id)) { return res.status(403).send('error', { error: new Error('Forbidden') }) }
+  job.description = marked(job.description)
+  res.render('jobs/details', { title: req.app.config.name, user: req.session.user, job })
 })
 module.exports = router
