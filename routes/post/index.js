@@ -59,6 +59,22 @@ router.get('/job/details/:id', async (req, res, next) => {
   if (!job) { return res.status(404).send('error', { error: new Error('No such job found') }) }
   if (req.session.user.usertype !== 'company' || !job.company.equals(req.session.user.id)) { return res.status(403).send('error', { error: new Error('Forbidden') }) }
   job.description = marked(job.description)
-  res.render('jobs/details', { title: req.app.config.name, user: req.session.user, job })
+  _.each(job.applications, (application) => {
+    const { openness, conscientiousness, extraversion, agreeableness, neuroticism } = application.personality
+    const candidateSkills = _.union(..._.pluck(application.by.resume.skills, 'keywords')).map(s => s.toLowerCase())
+    const candidateSkillNames = _.pluck(application.by.resume.skills, 'name').map(s => s.toLowerCase())
+    application.matchingSkills = _.intersection(job.skills, _.union(candidateSkills, candidateSkillNames))
+    const skillScore = job.skills.length > 0 ? application.matchingSkills.length / job.skills.length : 0
+    const personalityScore = (openness + conscientiousness + extraversion + agreeableness + (1 - neuroticism)) / 5
+    const toneBonus = application.tone && application.tone.score ? application.tone.score * 0.1 : 0
+    application.rating = (skillScore * 0.5 + personalityScore * 0.4 + toneBonus) * 100
+    application.rating = Math.round(application.rating * 100) / 100
+  })
+  job.applications = _.sortBy(job.applications, application => application.rating).reverse()
+  const barChartDataset = _.map(job.applications, application => {
+    const skillRatio = job.skills.length > 0 ? application.matchingSkills.length / job.skills.length : 0
+    return { label: `${application.by.username} (${application.rating}%)`, backgroundColor: getRandomColor(), data: [skillRatio, application.personality.openness, application.personality.conscientiousness, application.personality.extraversion, application.personality.agreeableness, application.personality.neuroticism] }
+  })
+  res.render('jobs/details', { title: req.app.config.name, user: req.session.user, job, barChartDataset, chartLabels: ['Skills Match', 'Openness', 'Conscientiousness', 'Extraversion', 'Agreeableness', 'Neuroticism'] })
 })
 module.exports = router
