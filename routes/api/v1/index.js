@@ -1,5 +1,5 @@
 const router = require('express').Router(); const Fuse = require('fuse.js'); const ta = require('time-ago'); const _ = require('underscore')
-const { Comment, Company, Like, Post, User } = require('../../../models')
+const { Application, Comment, Company, Like, Post, User } = require('../../../models')
 router.get('/v1/posts', async (req, res) => {
   if (!req.session.user) { res.sendStatus(404) } else {
     const page = req.query.page || 1
@@ -31,5 +31,14 @@ router.post('/v1/comment', async (req, res, next) => {
   const post = await Post.findById(req.body._id)
   post.comments.push(comment._id); await comment.save(); await post.save()
   return res.json({ by: { username: req.session.user.username, usertype: req.session.user.usertype }, amount: post.comments.length })
+})
+router.post('/v1/application/:action', async (req, res, next) => {
+  if (!req.session.user) { return res.status(400).send('Unauthorized') }
+  const application = await Application.findById(req.body._id).populate('by').populate({ path: 'for', populate: { path: 'company' } }).exec()
+  if (!application) { return res.status(404).send({ error: 'No application found' }) }
+  if (req.session.user.usertype !== 'company' || !application.for.company.equals(req.session.user._id)) { return res.status(403).send({ error: 'Forbidden' }) }
+  if (req.params.action === 'hire') { application.selected = 'selected'; await application.save(); return res.status(202).send({ message: 'Hired' }) }
+  else if (req.params.action === 'reject') { application.selected = 'rejected'; await application.save(); return res.status(202).send({ message: 'Rejected' }) }
+  else { return res.status(403).send({ error: 'What are you trying to do -_-!' }) }
 })
 module.exports = router
