@@ -1,5 +1,14 @@
-const router = require('express').Router(); const Fuse = require('fuse.js'); const ta = require('time-ago'); const _ = require('underscore')
+const router = require('express').Router(); const Fuse = require('fuse.js'); const ta = require('time-ago'); const nodemailer = require('nodemailer'); const sgTransport = require('nodemailer-sendgrid-transport'); const path = require('path'); const q = require('queue')({ autostart: true }); const EmailTemplates = require('swig-email-templates'); const _ = require('underscore')
 const { Application, Comment, Company, Like, Post, User } = require('../../../models')
+const sendEmail = async (application) => {
+  const options = { auth: { api_key: process.env.SENDGRID_API_KEY } }; console.log(options)
+  const transporter = nodemailer.createTransport(sgTransport(options))
+  const templates = new EmailTemplates({ root: path.resolve(path.join(__dirname, '..', '..', '..', 'views', 'components')), swig: { cache: false } })
+  const context = { user: application.by, company: application.for.company, job: application.for, sender: 'noreply@talentmind.ai' }
+  return new Promise((resolve) => { templates.render('email-template.html', context, (error, html, text, subject) => { if (error) { console.log(error) } else { transporter.sendMail({ from: 'noreply@talentmind.ai', to: application.by.resume.basics.email, subject: 'Response from ' + application.for.company.name + ' for your ' + application.for.role + ' Application', html, text }).then(() => { return resolve() }) } }) })
+}
+router.use(function (req, res, next) { q.push(async function () { next() }) })
+router.use(function (req, res, next) { const date = new Date(); const sessionDate = new Date(req.session.lastApi); if (sessionDate) { if (date - sessionDate < 2000) { setTimeout(function () { next(); req.session.lastApi = date }, 1000) } else { next(); req.session.lastApi = date } } else { req.session.lastApi = date; next() } })
 router.get('/v1/posts', async (req, res) => {
   if (!req.session.user) { res.sendStatus(404) } else {
     const page = req.query.page || 1
@@ -37,7 +46,7 @@ router.post('/v1/application/:action', async (req, res, next) => {
   const application = await Application.findById(req.body._id).populate('by').populate({ path: 'for', populate: { path: 'company' } }).exec()
   if (!application) { return res.status(404).send({ error: 'No application found' }) }
   if (req.session.user.usertype !== 'company' || !application.for.company.equals(req.session.user._id)) { return res.status(403).send({ error: 'Forbidden' }) }
-  if (req.params.action === 'hire') { application.selected = 'selected'; await application.save(); return res.status(202).send({ message: 'Hired' }) }
+  if (req.params.action === 'hire') { application.selected = 'selected'; await sendEmail(application); await application.save(); return res.status(202).send({ message: 'Hired' }) }
   else if (req.params.action === 'reject') { application.selected = 'rejected'; await application.save(); return res.status(202).send({ message: 'Rejected' }) }
   else { return res.status(403).send({ error: 'What are you trying to do -_-!' }) }
 })
