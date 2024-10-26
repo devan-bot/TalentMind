@@ -77,4 +77,9 @@ router.get('/job/details/:id', async (req, res, next) => {
   })
   res.render('jobs/details', { title: req.app.config.name, user: req.session.user, job, barChartDataset, chartLabels: ['Skills Match', 'Openness', 'Conscientiousness', 'Extraversion', 'Agreeableness', 'Neuroticism'] })
 })
+router.get('/job/applied', async (req, res, next) => {
+  if (req.session.user.usertype === 'company') { return res.status(403).render('error', { error: new Error('Forbidden') }) }
+  const applications = await Application.find({ by: req.session.user._id }).populate('for').exec()
+  res.render('jobs/applied', { title: req.app.config.name, user: req.session.user, applications })
+})
 module.exports = router
