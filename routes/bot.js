@@ -15,7 +15,7 @@ router.post('/:jobId/:userId', async (req, res, next) => {
   const responseText = _.without(req.body.text, '', 'proceed', 'end interview', 'yes')
   const joined = responseText.join(' ')
   const { personality, tone } = await analyzeWithLLM(joined)
-  const application = new Application({ createdOn: Date.now(), for: req.params.jobId, by: req.session.user._id, personality: { wholeText: responseText, openness: personality.openness, conscientiousness: personality.conscientiousness, extraversion: personality.extraversion, agreeableness: personality.agreeableness, neuroticism: personality['emotional range'] } })
+  const application = new Application({ createdOn: Date.now(), for: req.params.jobId, by: req.session.user._id, personality: { wholeText: responseText, openness: personality.openness, conscientiousness: personality.conscientiousness, extraversion: personality.extraversion, agreeableness: personality.agreeableness, neuroticism: personality['emotional range'] }, tone: { name: tone.name, score: tone.score } })
   await application.save()
   const job = await Job.findById(req.params.jobId).exec()
   job.applications.push(application._id); await job.save()
