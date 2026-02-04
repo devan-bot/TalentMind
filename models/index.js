@@ -1,1 +1,1 @@
-module.exports = { Application: require('./job').Application, Comment: require('./post').Comment, Company: require('./company'), Job: require('./job').Job, Like: require('./post').Like, Post: require('./post').Post, User: require('./user') }
+module.exports = { Application: require('./job').Application, Comment: require('./post').Comment, Company: require('./company'), Job: require('./job').Job, Like: require('./post').Like, Message: require('./room').Message, Post: require('./post').Post, Room: require('./room').Room, User: require('./user') }
