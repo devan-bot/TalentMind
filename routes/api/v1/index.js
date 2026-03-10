@@ -50,4 +50,14 @@ router.post('/v1/application/:action', async (req, res, next) => {
   else if (req.params.action === 'reject') { application.selected = 'rejected'; await application.save(); return res.status(202).send({ message: 'Rejected' }) }
   else { return res.status(403).send({ error: 'What are you trying to do -_-!' }) }
 })
+router.get('/v1/notifications', async (req, res) => {
+  let user
+  try { if (req.session.user.usertype === 'user') { user = await (await User.findById(req.session.user._id).populate('notifications')).execPopulate() } else { user = await (await Company.findById(req.session.user._id).populate('notifications')).execPopulate() } } catch (error) { console.log(error) }
+  if (user) { res.send(user.notifications.length.toString()) }
+})
+router.post('/v1/notifications/markAsRead', async (req, res, next) => {
+  let user
+  try { if (req.session.user.usertype === 'user') { user = await User.findOne({ username: req.session.user.username }).exec() } else { user = await Company.findOne({ username: req.session.user.username }).exec() } } catch (error) { console.log(error) }
+  user.notifications = []; await user.save(); res.redirect('/notifications')
+})
 module.exports = router
