@@ -1,5 +1,5 @@
 const bodyParser = require('body-parser'); const cookieParser = require('cookie-parser'); const express = require('express'); const createError = require('http-errors'); const logger = require('morgan'); const path = require('path'); const passport = require('passport'); const session = require('express-session'); const MongoStore = require('connect-mongo')(session)
-const { Company, User } = require('./models')
+const { Company, Notification, User } = require('./models')
 const { AccountRouter, ApiRouter, BotRouter, ChatRouter, IndexRouter, NotificationRouter, PostRouter, UserRouter } = require('./routes')
 const app = express()
 require('dotenv').config(); app.config = require('./config/app'); app.set('views', path.join(__dirname, 'views')); app.set('view engine', 'ejs')
@@ -14,6 +14,13 @@ app.use(async (req, res, next) => { res.locals.user = req.session.user ? req.ses
 app.use(passport.initialize()); app.use(passport.session())
 app.use(express.static(path.join(__dirname, 'public'), process.env.NODE_ENV === 'production' ? { maxAge: 31557600 } : {}))
 app.use('/', IndexRouter); app.use('/account/', AccountRouter); app.use('/api/', ApiRouter); app.use('/bot/', BotRouter); app.use('/chat/', ChatRouter); app.use('/notifications/', NotificationRouter); app.use('/post/', PostRouter); app.use('/users/', UserRouter)
+// Delete notification handler
+app.get('/delete_notif/:id', async (req, res) => {
+  let user; const nid = req.params.id
+  try { if (req.session.user.usertype === 'user') { user = await User.findById(req.session.user._id).exec() } else { user = await Company.findById(req.session.user._id).exec() } } catch (e) { console.log(e) }
+  if (user) { user.notifications.pull(nid); await user.save(); await Notification.findByIdAndDelete(nid).exec() }
+  res.redirect('/notifications')
+})
 app.use(async (req, res, next) => {
   if (req.session.user) {
     let user
