@@ -60,4 +60,8 @@ router.post('/v1/notifications/markAsRead', async (req, res, next) => {
   try { if (req.session.user.usertype === 'user') { user = await User.findOne({ username: req.session.user.username }).exec() } else { user = await Company.findOne({ username: req.session.user.username }).exec() } } catch (error) { console.log(error) }
   user.notifications = []; await user.save(); res.redirect('/notifications')
 })
+router.post('/v1/questions/generate', async (req, res, next) => {
+  try { const llm = require('../../utils/llm'); const questions = await llm.generateInterviewQuestions(req.body.role, req.body.skills || [], req.body.experience || '0-1 years'); return res.status(200).send({ questions }) }
+  catch (error) { return res.status(200).send({ questions: 'Unable to generate questions at this time.' }) }
+})
 module.exports = router
