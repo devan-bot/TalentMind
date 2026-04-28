@@ -23,5 +23,9 @@ module.exports = {
   async generateInterviewQuestions (jobTitle, skills, experience) {
     const content = await call([{ role: 'system', content: 'You are a technical recruiter. Generate 5-7 relevant interview questions for a job candidate.' }, { role: 'user', content: 'Generate interview questions for: ' + jobTitle + '\nSkills: ' + skills.join(', ') + '\nExperience: ' + experience }], { temperature: 0.7 })
     return content
+  },
+  async checkBias (jobDescription) {
+    const content = await call([{ role: 'system', content: 'You are a DEI expert. Analyze the job description for biased or exclusionary language. Return ONLY JSON with: hasBias (bool), issues (array of {text, type, suggestion}), overallScore (0-100 where 100 is most inclusive).' }, { role: 'user', content: 'Check this job description for bias:\n\n' + jobDescription }], { response_format: { type: 'json_object' } })
+    return JSON.parse(content)
   }
 }
