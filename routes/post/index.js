@@ -73,7 +73,7 @@ router.get('/job/details/:id', async (req, res, next) => {
   job.applications = _.sortBy(job.applications, application => application.rating).reverse()
   const barChartDataset = _.map(job.applications, application => {
     const skillRatio = job.skills.length > 0 ? application.matchingSkills.length / job.skills.length : 0
-    return { label: `${application.by.username} (${application.rating}%)`, backgroundColor: getRandomColor(), data: [skillRatio, application.personality.openness, application.personality.conscientiousness, application.personality.extraversion, application.personality.agreeableness, application.personality.neuroticism] }
+    return { label: application.by.username + ' (' + application.rating + '%)', backgroundColor: getRandomColor(), data: [skillRatio, application.personality.openness, application.personality.conscientiousness, application.personality.extraversion, application.personality.agreeableness, application.personality.neuroticism] }
   })
   res.render('jobs/details', { title: req.app.config.name, user: req.session.user, job, barChartDataset, chartLabels: ['Skills Match', 'Openness', 'Conscientiousness', 'Extraversion', 'Agreeableness', 'Neuroticism'] })
 })
