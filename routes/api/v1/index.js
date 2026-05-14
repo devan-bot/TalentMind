@@ -1,5 +1,5 @@
 const router = require('express').Router(); const Fuse = require('fuse.js'); const ta = require('time-ago'); const nodemailer = require('nodemailer'); const sgTransport = require('nodemailer-sendgrid-transport'); const path = require('path'); const q = require('queue')({ autostart: true }); const EmailTemplates = require('swig-email-templates'); const _ = require('underscore')
-const { Application, Comment, Company, Like, Post, User } = require('../../../models')
+const { Application, Comment, Company, Job, Like, Post, User } = require('../../../models')
 const sendEmail = async (application) => {
   const options = { auth: { api_key: process.env.SENDGRID_API_KEY } }; console.log(options)
   const transporter = nodemailer.createTransport(sgTransport(options))
@@ -67,5 +67,18 @@ router.post('/v1/questions/generate', async (req, res, next) => {
 router.post('/v1/bias-check', async (req, res, next) => {
   try { const llm = require('../../utils/llm'); const result = await llm.checkBias(req.body.description); return res.status(200).send(result) }
   catch (error) { return res.status(200).send({ hasBias: false, issues: [], overallScore: 100 }) }
+})
+router.post('/v1/application/stage', async (req, res, next) => {
+  if (!req.session.user || req.session.user.usertype !== 'company') { return res.status(403).send({ error: 'Forbidden' }) }
+  const { applicationId, stage, notes } = req.body
+  if (!['applied', 'screening', 'interview', 'assessment', 'offer', 'hired', 'rejected'].includes(stage)) { return res.status(400).send({ error: 'Invalid stage' }) }
+  try {
+    const application = await Application.findById(applicationId).populate('for').exec()
+    if (!application || !application.for.company.equals(req.session.user._id)) { return res.status(403).send({ error: 'Forbidden' }) }
+    application.stage = stage; if (notes !== undefined) application.notes = notes
+    if (stage === 'hired') application.selected = 'selected'
+    if (stage === 'rejected') application.selected = 'rejected'
+    await application.save(); return res.status(200).send({ message: 'Moved to ' + stage, stage })
+  } catch (error) { return res.status(500).send({ error: 'Database error' }) }
 })
 module.exports = router
