@@ -82,4 +82,13 @@ router.get('/job/applied', async (req, res, next) => {
   const applications = await Application.find({ by: req.session.user._id }).populate('for').exec()
   res.render('jobs/applied', { title: req.app.config.name, user: req.session.user, applications })
 })
+router.get('/job/pipeline/:id', async (req, res, next) => {
+  const job = await Job.findById(req.params.id).populate({ path: 'applications', populate: { path: 'by', options: { lean: true } } }).lean().exec()
+  if (!job) return res.status(404).send('error', { error: new Error('No such job found') })
+  if (req.session.user.usertype !== 'company' || !job.company.equals(req.session.user.id)) { return res.status(403).send('error', { error: new Error('Forbidden') }) }
+  const stages = ['applied', 'screening', 'interview', 'assessment', 'offer', 'hired']; const pipeline = {}
+  stages.forEach(s => { pipeline[s] = [] }); pipeline.rejected = []
+  job.applications.forEach(app => { const stage = app.stage || 'applied'; if (pipeline[stage]) pipeline[stage].push(app); else pipeline.applied.push(app) })
+  res.render('jobs/pipeline', { title: req.app.config.title, user: req.session.user, job, pipeline, stages })
+})
 module.exports = router

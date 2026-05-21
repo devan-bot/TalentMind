@@ -1,0 +1,65 @@
+<%- include('../components/head') -%>
+<link rel="stylesheet" href="/stylesheets/moment.css" />
+<style>
+  .kanban-board { display: flex; gap: 12px; overflow-x: auto; padding: 16px 0; min-height: 70vh; }
+  .kanban-col { flex: 1; min-width: 180px; background: #f4f5f7; border-radius: 8px; padding: 10px; }
+  .kanban-col h5 { text-align: center; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; color: #5e6c84; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 2px solid #dfe1e6; }
+  .kanban-col.hired h5 { border-bottom-color: #36b37e; }
+  .kanban-col.rejected h5 { border-bottom-color: #ff5630; }
+  .kanban-card { background: white; border-radius: 6px; padding: 10px; margin-bottom: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); cursor: pointer; transition: box-shadow 0.2s; }
+  .kanban-card:hover { box-shadow: 0 3px 8px rgba(0,0,0,0.15); }
+  .kanban-card .name { font-weight: 600; font-size: 14px; }
+  .kanban-card .score { font-size: 12px; color: #5e6c84; }
+  .kanban-card .actions { margin-top: 8px; display: flex; gap: 4px; flex-wrap: wrap; }
+  .kanban-card .actions select { font-size: 11px; padding: 2px 4px; border-radius: 4px; border: 1px solid #dfe1e6; }
+  .kanban-card .actions .btn-sm { font-size: 11px; padding: 2px 8px; }
+</style>
+
+<div id="mainPage">
+  <div class="column col-xs-12 col-sm-9 col-lg-10" id="main">
+    <div class="row">
+      <div class="col-12">
+        <a href="/post/job/details/<%= job._id %>" class="btn btn-outline-secondary btn-sm">&larr; Back to Details</a>
+        <h3 style="display:inline-block; margin-left:12px;"><%= job.role %></h3>
+        <span class="badge badge-info"><%= job.applications.length %> applicants</span>
+      </div>
+    </div>
+    <div class="kanban-board">
+      <% stages.forEach(stage => { %>
+        <div class="kanban-col <%= stage %>" data-stage="<%= stage %>">
+          <h5><%= stage.charAt(0).toUpperCase() + stage.slice(1) %> (<%= pipeline[stage].length %>)</h5>
+          <% (pipeline[stage] || []).forEach(app => { %>
+            <div class="kanban-card" data-id="<%= app._id %>">
+              <div class="name"><%= app.by.resume.basics.name || app.by.username %></div>
+              <div class="score">Score: <%= app.rating || 'N/A' %></div>
+              <% if (app.matchingSkills) { %>
+                <div style="font-size:11px;color:#5e6c84;"><%= app.matchingSkills.length %> skills matched</div>
+              <% } %>
+              <div class="actions">
+                <select class="stage-select" data-id="<%= app._id %>">
+                  <% stages.concat(['rejected']).forEach(s => { %>
+                    <option value="<%= s %>" <%= app.stage === s || (!app.stage && s === 'applied') ? 'selected' : '' %>><%= s %></option>
+                  <% }) %>
+                </select>
+              </div>
+            </div>
+          <% }) %>
+        </div>
+      <% }) %>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll('.stage-select').forEach(sel => {
+    sel.addEventListener('change', async function() {
+      const applicationId = this.dataset.id
+      const stage = this.value
+      try {
+        const res = await axios.post('/api/v1/application/stage', { applicationId, stage })
+        if (res.status === 200) location.reload()
+      } catch(e) { alert('Failed to update stage') }
+    })
+  })
+</script>
+<%- include('../components/footer') -%>
