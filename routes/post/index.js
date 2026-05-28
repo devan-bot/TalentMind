@@ -91,4 +91,17 @@ router.get('/job/pipeline/:id', async (req, res, next) => {
   job.applications.forEach(app => { const stage = app.stage || 'applied'; if (pipeline[stage]) pipeline[stage].push(app); else pipeline.applied.push(app) })
   res.render('jobs/pipeline', { title: req.app.config.title, user: req.session.user, job, pipeline, stages })
 })
+router.get('/analytics', async (req, res, next) => {
+  if (req.session.user.usertype !== 'company') { return res.status(403).render('error', { error: new Error('Forbidden') }) }
+  const jobs = await Job.find({ company: req.session.user._id }).populate({ path: 'applications', populate: { path: 'by', options: { lean: true } } }).lean().exec()
+  const totalApplicants = jobs.reduce((sum, j) => sum + j.applications.length, 0)
+  const hired = jobs.reduce((sum, j) => sum + j.applications.filter(a => a.stage === 'hired' || a.selected === 'selected').length, 0)
+  const rejected = jobs.reduce((sum, j) => sum + j.applications.filter(a => a.stage === 'rejected' || a.selected === 'rejected').length, 0)
+  const inPipeline = totalApplicants - hired - rejected
+  const conversionRate = totalApplicants > 0 ? ((hired / totalApplicants) * 100).toFixed(1) : 0
+  const avgRating = totalApplicants > 0 ? (jobs.reduce((sum, j) => { const ratings = j.applications.map(a => { const skillRatio = j.skills.length > 0 ? (a.matchingSkills || []).length / j.skills.length : 0; const p = a.personality || {}; const ps = (p.openness || 0.5) + (p.conscientiousness || 0.5) + (p.extraversion || 0.5) + (p.agreeableness || 0.5) + (1 - (p.neuroticism || 0.5)); return skillRatio * 0.5 + (ps / 5) * 0.4 }); return sum + (ratings.length > 0 ? ratings.reduce((a, b) => a + b, 0) / ratings.length : 0) }, 0) / jobs.length * 100).toFixed(1) : 0
+  const stageCounts = {}; ['applied','screening','interview','assessment','offer','hired','rejected'].forEach(s => stageCounts[s] = 0)
+  jobs.forEach(j => j.applications.forEach(a => { const s = a.stage || 'applied'; stageCounts[s] = (stageCounts[s] || 0) + 1 }))
+  res.render('jobs/analytics', { title: req.app.config.title, user: req.session.user, jobs, stats: { totalApplicants, hired, rejected, inPipeline, conversionRate, avgRating, stageCounts } })
+})
 module.exports = router
