@@ -1,0 +1,131 @@
+<%- include('../components/head') -%>
+<link rel="stylesheet" href="/stylesheets/moment.css" />
+<style>
+  #videoContainer { text-align: center; padding: 40px 0; }
+  #preview { width: 100%; max-width: 480px; border-radius: 12px; background: #000; margin: 0 auto; display: block; }
+  .rec-btn { width: 64px; height: 64px; border-radius: 50%; border: none; font-size: 24px; cursor: pointer; margin: 16px; transition: all 0.2s; }
+  .rec-btn.recording { background: #ef4444; color: white; animation: pulse 1s infinite; }
+  .rec-btn.idle { background: #6366f1; color: white; }
+  .rec-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(239,68,68,0.7); } 70% { box-shadow: 0 0 0 20px rgba(239,68,68,0); } 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); } }
+  .timer { font-size: 24px; font-weight: 700; color: #374151; margin: 8px 0; }
+  .step { display: none; }
+  .step.active { display: block; }
+</style>
+
+<div id="mainPage">
+  <div class="column col-xs-12 col-sm-9 col-lg-10" id="main">
+    <div class="card" style="padding: 32px; margin: 20px auto; max-width: 640px;">
+      <h3 style="text-align:center;">Video Introduction</h3>
+      <p style="text-align:center; color: #6b7280;">Record a short video telling us why you're a great fit for <strong><%= job.role %></strong></p>
+
+      <div id="step1" class="step active">
+        <p style="text-align:center;">Tips:</p>
+        <ul style="font-size:14px;">
+          <li>Find a quiet, well-lit space</li>
+          <li>Speak clearly and look at the camera</li>
+          <li>Keep it under 3 minutes</li>
+          <li>Tell us about your experience, skills, and why you want this role</li>
+        </ul>
+        <button onclick="startRecording()" class="btn btn-primary" style="display:block;margin:20px auto;">Start Recording</button>
+      </div>
+
+      <div id="step2" class="step">
+        <div id="videoContainer">
+          <video id="preview" autoplay muted playsinline></video>
+          <div class="timer" id="timer">0:00</div>
+          <button id="recBtn" class="rec-btn idle" onclick="toggleRecording()">&#9679;</button>
+          <p style="font-size:13px;color:#6b7280;">Click to start, click again to stop</p>
+        </div>
+      </div>
+
+      <div id="step3" class="step">
+        <div id="videoContainer">
+          <video id="playback" controls playsinline style="width:100%;max-width:480px;border-radius:12px;"></video>
+          <br/><br/>
+          <button onclick="uploadVideo()" class="btn btn-success" id="uploadBtn">Submit Video</button>
+          <button onclick="location.reload()" class="btn btn-outline-secondary">Re-record</button>
+          <p id="uploadStatus" style="margin-top:12px;"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let mediaRecorder, recordedChunks = [], stream, recording = false, startTime
+  const videoPreview = document.getElementById('preview')
+  const playback = document.getElementById('playback')
+  const timerEl = document.getElementById('timer')
+
+  async function startRecording() {
+    document.getElementById('step1').classList.remove('active')
+    document.getElementById('step2').classList.add('active')
+    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true })
+    videoPreview.srcObject = stream
+  }
+
+  function toggleRecording() {
+    if (recording) return stopRecording()
+    startCapture()
+  }
+
+  function startCapture() {
+    recordedChunks = []
+    mediaRecorder = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm' })
+    mediaRecorder.ondataavailable = e => recordedChunks.push(e.data)
+    mediaRecorder.onstop = onStop
+    mediaRecorder.start()
+    recording = true
+    startTime = Date.now()
+    document.getElementById('recBtn').className = 'rec-btn recording'
+    document.getElementById('recBtn').textContent = '\u25A0'
+    updateTimer()
+  }
+
+  function stopRecording() {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop()
+    recording = false
+    document.getElementById('recBtn').className = 'rec-btn idle'
+    document.getElementById('recBtn').textContent = '\u25A0'
+    stream.getTracks().forEach(t => t.stop())
+  }
+
+  function onStop() {
+    const blob = new Blob(recordedChunks, { type: 'video/webm' })
+    const url = URL.createObjectURL(blob)
+    playback.src = url
+    window.videoBlob = blob
+    document.getElementById('step2').classList.remove('active')
+    document.getElementById('step3').classList.add('active')
+  }
+
+  function updateTimer() {
+    if (!recording) return
+    const elapsed = Math.floor((Date.now() - startTime) / 1000)
+    const m = String(Math.floor(elapsed / 60)).padStart(2, '0')
+    const s = String(elapsed % 60).padStart(2, '0')
+    timerEl.textContent = `${m}:${s}`
+    if (elapsed < 180) setTimeout(updateTimer, 200)
+    else stopRecording()
+  }
+
+  async function uploadVideo() {
+    const btn = document.getElementById('uploadBtn')
+    btn.disabled = true; btn.textContent = 'Uploading...'
+    const form = new FormData()
+    form.append('video', window.videoBlob, 'interview.webm')
+    form.append('applicationId', '<%= application._id %>')
+    form.append('duration', Math.floor((Date.now() - startTime) / 1000))
+    try {
+      const { data } = await axios.post('/video/upload', form)
+      document.getElementById('uploadStatus').innerHTML = '<span style="color:#10b981;">Uploaded! Redirecting...</span>'
+      setTimeout(() => { window.location.href = '/' }, 2000)
+    } catch(e) {
+      document.getElementById('uploadStatus').innerHTML = '<span style="color:#ef4444;">Upload failed. Try again.</span>'
+      btn.disabled = false; btn.textContent = 'Submit Video'
+    }
+  }
+</script>
+<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+<%- include('../components/footer') -%>

@@ -1,0 +1,61 @@
+<%- include('../components/head') -%>
+<link rel="stylesheet" href="/stylesheets/moment.css" />
+<style>
+  .analysis-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin: 20px 0; }
+  .metric { background: #f4f5f7; border-radius: 8px; padding: 16px; text-align: center; }
+  .metric .value { font-size: 28px; font-weight: 700; color: #6366f1; }
+  .metric .label { font-size: 12px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; }
+</style>
+
+<div id="mainPage">
+  <div class="column col-xs-12 col-sm-9 col-lg-10" id="main">
+    <a href="/post/job/details/<%= application.for._id %>" class="btn btn-outline-secondary btn-sm">&larr; Back</a>
+    <h3 style="margin:16px 0;">Video Review — <%= application.by.resume.basics.name || application.by.username %></h3>
+
+    <% if (video) { %>
+      <div class="card" style="padding:20px;">
+        <video controls playsinline style="width:100%;max-width:640px;border-radius:8px;">
+          <source src="<%= video.url %>" type="video/webm">
+        </video>
+        <p style="font-size:13px;color:#6b7280;margin-top:8px;">Duration: <%= Math.floor(video.duration / 60) %>m <%= video.duration % 60 %>s</p>
+      </div>
+
+      <% if (video.analysis) { %>
+        <div class="card" style="padding:20px;margin-top:16px;">
+          <h5>AI Analysis</h5>
+          <div class="analysis-grid">
+            <div class="metric">
+              <div class="value"><%= Math.round((video.analysis.confidence || 0) * 100) %>%</div>
+              <div class="label">Confidence</div>
+            </div>
+            <div class="metric">
+              <div class="value"><%= Math.round((video.analysis.clarity || 0) * 100) %>%</div>
+              <div class="label">Clarity</div>
+            </div>
+            <div class="metric">
+              <div class="value"><%= Math.round((video.analysis.enthusiasm || 0) * 100) %>%</div>
+              <div class="label">Enthusiasm</div>
+            </div>
+            <div class="metric">
+              <div class="value"><%= video.analysis.overall || 0 %>%</div>
+              <div class="label">Overall</div>
+            </div>
+          </div>
+          <% if (video.analysis.feedback) { %>
+            <p style="margin-top:12px;"><strong>Feedback:</strong> <%= video.analysis.feedback %></p>
+          <% } %>
+        </div>
+      <% } %>
+
+      <% if (video.transcript) { %>
+        <div class="card" style="padding:20px;margin-top:16px;">
+          <h5>Transcript</h5>
+          <p style="font-size:14px;white-space:pre-wrap;background:#f9fafb;padding:12px;border-radius:6px;"><%= video.transcript %></p>
+        </div>
+      <% } %>
+    <% } else { %>
+      <p class="text-muted">No video submitted yet.</p>
+    <% } %>
+  </div>
+</div>
+<%- include('../components/footer') -%>
