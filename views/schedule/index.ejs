@@ -1,0 +1,66 @@
+<%- include('../components/head') -%>
+<link rel="stylesheet" href="/stylesheets/moment.css" />
+<style>
+  .slot-card { display: flex; align-items: center; padding: 14px 18px; border: 2px solid #e5e7eb; border-radius: 10px; margin-bottom: 8px; cursor: pointer; transition: all 0.15s; }
+  .slot-card:hover { border-color: #6366f1; background: #f5f3ff; }
+  .slot-card.selected { border-color: #6366f1; background: #eef2ff; }
+  .slot-card .date { font-weight: 600; flex: 1; }
+  .slot-card .time { color: #6b7280; }
+  .slot-card .badge { font-size: 11px; }
+</style>
+
+<div id="mainPage">
+  <div class="column col-xs-12 col-sm-9 col-lg-10" id="main">
+    <a href="/post/job/details/<%= application.for._id %>" class="btn btn-outline-secondary btn-sm">&larr; Back</a>
+    <h3 style="margin:16px 0;">Schedule Interview</h3>
+    <p><strong><%= application.for.role %></strong> — <%= application.by.resume.basics.name || application.by.username %></p>
+
+    <% if (schedule.status === 'confirmed') { %>
+      <div class="alert alert-success">
+        <strong>Confirmed!</strong>
+        Interview scheduled for <strong><%= schedule.selectedSlot.start.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) %></strong>
+        at <strong><%= schedule.selectedSlot.start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) %></strong>
+        <% if (schedule.meetingUrl) { %><br/>Meeting link: <a href="<%= schedule.meetingUrl %>"><%= schedule.meetingUrl %></a><% } %>
+      </div>
+    <% } else if (slots.length > 0) { %>
+      <p>Select a time slot:</p>
+      <div id="slots">
+        <% slots.forEach((slot, i) => { %>
+          <div class="slot-card" data-id="<%= slot._id %>" onclick="selectSlot(this, '<%= slot._id %>')">
+            <span class="date"><%= slot.dateStr %></span>
+            <span class="time"><%= slot.timeStr %></span>
+            <span class="badge badge-info" style="margin-left:12px;">1 hour</span>
+          </div>
+        <% }) %>
+      </div>
+      <% if (!isCompany) { %>
+        <button id="confirmBtn" class="btn btn-primary" style="margin-top:16px;" disabled onclick="confirmSlot()">Confirm Slot</button>
+        <p style="font-size:13px;color:#6b7280;margin-top:8px;">Select a slot above to confirm your interview time.</p>
+      <% } %>
+    <% } else { %>
+      <p class="text-muted">No time slots proposed yet. The company will add available slots.</p>
+    <% } %>
+  </div>
+</div>
+
+<% if (!isCompany) { %>
+<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+<script>
+  let selectedSlotId = null
+  function selectSlot(el, id) {
+    document.querySelectorAll('.slot-card').forEach(c => c.classList.remove('selected'))
+    el.classList.add('selected')
+    selectedSlotId = id
+    document.getElementById('confirmBtn').disabled = false
+  }
+  async function confirmSlot() {
+    if (!selectedSlotId) return
+    try {
+      const { data } = await axios.post('/schedule/<%= application._id %>/confirm', { slotId: selectedSlotId })
+      alert(data.message)
+      location.reload()
+    } catch(e) { alert('Failed to confirm slot') }
+  }
+</script>
+<% } %>
+<%- include('../components/footer') -%>
