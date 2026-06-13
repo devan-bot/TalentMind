@@ -12,6 +12,8 @@ app.use(logger('tiny')); app.use(bodyParser.json()); app.use(bodyParser.urlencod
 app.use(passport.initialize())
 app.use(async (req, res, next) => { res.locals.user = req.session.user ? req.session.user : false; res.locals.where = req.url; next() })
 app.use(passport.initialize()); app.use(passport.session())
+// i18n middleware
+app.use(require('./utils/i18n'))
 app.use(express.static(path.join(__dirname, 'public'), process.env.NODE_ENV === 'production' ? { maxAge: 31557600 } : {}))
 app.use('/', IndexRouter); app.use('/account/', AccountRouter); app.use('/api/', ApiRouter); app.use('/bot/', BotRouter); app.use('/chat/', ChatRouter); app.use('/notifications/', NotificationRouter); app.use('/post/', PostRouter); app.use('/schedule/', ScheduleRouter); app.use('/users/', UserRouter); app.use('/video/', VideoRouter)
 app.get('/delete_notif/:id', async (req, res) => { let user; const nid = req.params.id; try { if (req.session.user.usertype === 'user') { user = await User.findById(req.session.user._id).exec() } else { user = await Company.findById(req.session.user._id).exec() } } catch (e) { console.log(e) }; if (user) { user.notifications.pull(nid); await user.save(); await Notification.findByIdAndDelete(nid).exec() }; res.redirect('/notifications') })
