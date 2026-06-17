@@ -76,9 +76,37 @@ router.post('/v1/application/stage', async (req, res, next) => {
     const application = await Application.findById(applicationId).populate('for').exec()
     if (!application || !application.for.company.equals(req.session.user._id)) { return res.status(403).send({ error: 'Forbidden' }) }
     application.stage = stage; if (notes !== undefined) application.notes = notes
-    if (stage === 'hired') application.selected = 'selected'
-    if (stage === 'rejected') application.selected = 'rejected'
+    if (stage === 'hired') application.selected = 'selected'; if (stage === 'rejected') application.selected = 'rejected'
     await application.save(); return res.status(200).send({ message: 'Moved to ' + stage, stage })
   } catch (error) { return res.status(500).send({ error: 'Database error' }) }
+})
+router.post('/v1/chatbot', async (req, res, next) => {
+  try { const llm = require('../../../utils/llm'); const reply = await llm.chatbotReply(req.body.message); return res.json({ reply }) }
+  catch (error) { return res.json({ reply: 'Thanks for your question! Our team will get back to you shortly.' }) }
+})
+router.get('/v1/recommendations', async (req, res, next) => {
+  if (!req.session.user || req.session.user.usertype !== 'user') { return res.json({ jobs: [] }) }
+  const userRecord = await User.findById(req.session.user._id).lean().exec()
+  const userSkills = _.union(...(userRecord.resume?.skills || []).map(s => [s.name, ...(s.keywords || [])].map(x => x.toLowerCase())))
+  const allJobs = await Job.find({ hiring: true }).populate('company').lean().exec()
+  const applied = await Application.find({ by: req.session.user._id }).distinct('for').exec()
+  const appliedSet = new Set(applied.map(id => id.toString()))
+  const scored = allJobs.filter(j => !appliedSet.has(j._id.toString())).map(job => { const match = _.intersection(job.skills, userSkills).length; const score = job.skills.length > 0 ? match / job.skills.length : 0; return { ...job, matchScore: score, matchingSkills: _.intersection(job.skills, userSkills) } }).sort((a, b) => b.matchScore - a.matchScore).slice(0, 6)
+  res.json({ jobs: scored })
+})
+router.post('/v1/notify/webhook', async (req, res, next) => {
+  const { url, event } = req.body; if (!url) return res.status(400).json({ error: 'URL required' })
+  try { const axios = require('axios'); await axios.post(url, { text: event === 'new_applicant' ? 'New applicant for your job posting!' : event === 'hired' ? 'A candidate was hired!' : 'TalentMind update', username: 'TalentMind' }); res.json({ message: 'Notification sent' }) }
+  catch (e) { res.json({ message: 'Webhook failed' }) }
+})
+router.post('/v1/offer/generate', async (req, res, next) => {
+  if (req.session.user.usertype !== 'company') { return res.status(403).send({ error: 'Forbidden' }) }
+  try {
+    const application = await Application.findById(req.body.applicationId).populate('by').populate({ path: 'for', populate: { path: 'company' } }).exec()
+    if (!application || !application.for.company.equals(req.session.user._id)) { return res.status(403).send({ error: 'Forbidden' }) }
+    const offerGenerator = require('../../../utils/offer'); const offer = offerGenerator.generate(application, application.for.company, application.for)
+    application.stage = 'offer'; await application.save()
+    return res.status(200).send({ subject: offer.subject, html: offer.html })
+  } catch (error) { return res.status(500).send({ error: 'Failed to generate offer letter' }) }
 })
 module.exports = router

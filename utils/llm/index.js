@@ -27,5 +27,13 @@ module.exports = {
   async checkBias (jobDescription) {
     const content = await call([{ role: 'system', content: 'You are a DEI expert. Analyze the job description for biased or exclusionary language. Return ONLY JSON with: hasBias (bool), issues (array of {text, type, suggestion}), overallScore (0-100 where 100 is most inclusive).' }, { role: 'user', content: 'Check this job description for bias:\n\n' + jobDescription }], { response_format: { type: 'json_object' } })
     return JSON.parse(content)
+  },
+  async chatbotReply (message) {
+    const content = await call([{ role: 'system', content: 'You are the TalentMind recruitment platform assistant. Answer questions about the platform, job applications, and hiring process. Be concise, helpful, and friendly. If asked something you don\'t know, suggest contacting the team.' }, { role: 'user', content: message }], { temperature: 0.5, max_tokens: 300 })
+    return content
+  },
+  async analyzeVideoTranscript (transcript) {
+    const content = await call([{ role: 'system', content: 'You are an interview coach. Analyze this video interview transcript. Return ONLY JSON with: confidence (0-1), clarity (0-1), enthusiasm (0-1), overall (0-100 score), and feedback (2-3 sentence constructive summary).' }, { role: 'user', content: 'Analyze this interview transcript:\n\n' + transcript }], { response_format: { type: 'json_object' } })
+    return JSON.parse(content)
   }
 }
