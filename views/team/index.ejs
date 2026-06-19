@@ -1,0 +1,65 @@
+<%- include('../components/head') -%>
+<link rel="stylesheet" href="/stylesheets/moment.css" />
+<div id="mainPage">
+  <div class="column col-xs-12 col-sm-9 col-lg-10" id="main">
+    <h3>Team Members</h3>
+    <button class="btn btn-primary btn-sm" onclick="showInviteForm()" style="margin-bottom:16px;">+ Invite Member</button>
+
+    <div id="inviteForm" style="display:none;background:#f9fafb;padding:16px;border-radius:8px;margin-bottom:16px;">
+      <h5>Invite Team Member</h5>
+      <input type="text" id="inviteName" placeholder="Name" class="form-control" style="margin-bottom:8px;" />
+      <input type="email" id="inviteEmail" placeholder="Email" class="form-control" style="margin-bottom:8px;" />
+      <select id="inviteRole" class="form-control" style="margin-bottom:8px;">
+        <option value="recruiter">Recruiter</option>
+        <option value="hiring_manager">Hiring Manager</option>
+        <option value="admin">Admin</option>
+      </select>
+      <button onclick="inviteMember()" class="btn btn-success btn-sm">Send Invite</button>
+      <button onclick="document.getElementById('inviteForm').style.display='none'" class="btn btn-outline-secondary btn-sm">Cancel</button>
+      <p id="inviteStatus" style="margin-top:8px;font-size:13px;"></p>
+    </div>
+
+    <table class="table table-sm">
+      <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        <% if (members.length === 0) { %>
+          <tr><td colspan="5" class="text-muted">No team members yet</td></tr>
+        <% } %>
+        <% members.forEach(m => { %>
+          <tr>
+            <td><%= m.name %></td>
+            <td><%= m.email %></td>
+            <td><%= m.role %></td>
+            <td><span class="badge badge-<%= m.status === 'active' ? 'success' : 'secondary' %>"><%= m.status %></span></td>
+            <td>
+              <% if (m.status !== 'deactivated') { %>
+                <button onclick="deactivate('<%= m._id %>')" class="btn btn-sm btn-outline-danger">Deactivate</button>
+              <% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+<script>
+  function showInviteForm() { document.getElementById('inviteForm').style.display = 'block' }
+  async function inviteMember() {
+    const name = document.getElementById('inviteName').value
+    const email = document.getElementById('inviteEmail').value
+    const role = document.getElementById('inviteRole').value
+    const status = document.getElementById('inviteStatus')
+    try {
+      const { data } = await axios.post('/team/invite', { name, email, role })
+      status.innerHTML = '<span style="color:#10b981;">Invited!</span>'
+      setTimeout(() => location.reload(), 1000)
+    } catch(e) { status.innerHTML = '<span style="color:#ef4444;">Error sending invite</span>' }
+  }
+  async function deactivate(id) {
+    if (!confirm('Deactivate this member?')) return
+    await axios.post(`/team/${id}/deactivate`)
+    location.reload()
+  }
+</script>
+<%- include('../components/footer') -%>
